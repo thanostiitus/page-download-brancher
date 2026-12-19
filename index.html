@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Model Branch Uploader</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #171717;
+      --muted: #666;
+      --line: #dedede;
+      --soft: #f7f7f7;
+      --accent: #202020;
+      --success: #176b3a;
+      --error: #a32626;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #fff; color: var(--ink); }
+    main { width: min(760px, calc(100% - 32px)); margin: 48px auto 64px; }
+    h1 { margin: 0 0 9px; font-size: clamp(26px, 4vw, 36px); letter-spacing: -.04em; }
+    .intro { color: var(--muted); line-height: 1.55; margin: 0 0 28px; }
+    .panel { border: 1px solid var(--line); border-radius: 16px; padding: 22px; background: #fff; }
+    .field { display: grid; gap: 7px; margin-bottom: 17px; }
+    label { font-size: 13px; font-weight: 650; }
+    input[type="text"], input[type="password"], input[type="url"] {
+      width: 100%; border: 1px solid #cfcfcf; border-radius: 9px; padding: 12px 13px;
+      background: #fff; color: var(--ink); font: inherit; outline: none;
+    }
+    input:focus { border-color: #555; box-shadow: 0 0 0 3px #0000000c; }
+    .hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .drop {
+      display: grid; place-items: center; gap: 8px; min-height: 170px; padding: 22px;
+      border: 1.5px dashed #aaa; border-radius: 12px; background: var(--soft);
+      text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .drop.drag { border-color: #222; background: #f0f0f0; }
+    .drop strong { font-size: 15px; }
+    .drop span { color: var(--muted); font-size: 12px; }
+    .drop input { display: none; }
+    .fileinfo { display: none; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 11px 12px; background: var(--soft); border-radius: 9px; font-size: 13px; }
+    .fileinfo.visible { display: flex; }
+    .fileinfo .name { overflow-wrap: anywhere; font-weight: 600; }
+    .fileinfo .size { flex: 0 0 auto; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    button { border: 0; border-radius: 9px; padding: 13px 17px; font: inherit; font-weight: 650; cursor: pointer; }
+    button.primary { width: 100%; color: #fff; background: var(--accent); margin-top: 4px; }
+    button.primary:hover { background: #383838; }
+    button:disabled { opacity: .48; cursor: not-allowed; }
+    .security { margin: 16px 0 0; padding: 12px 13px; border-radius: 9px; background: #f7f7f7; color: #4c4c4c; font-size: 12px; line-height: 1.5; }
+    .security strong { color: #222; }
+    .status { display: none; margin-top: 18px; border: 1px solid var(--line); border-radius: 12px; padding: 15px; }
+    .status.visible { display: block; }
+    .status h2 { margin: 0 0 7px; font-size: 15px; }
+    .status p { margin: 5px 0; color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+    .status.success { border-color: #b7d8c3; background: #f7fcf8; }
+    .status.success h2 { color: var(--success); }
+    .status.error { border-color: #e6baba; background: #fff8f8; }
+    .status.error h2 { color: var(--error); }
+    .status a { color: #174f91; overflow-wrap: anywhere; }
+    .log { margin-top: 10px; white-space: pre-wrap; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: #555; }
+    .steps { display: grid; gap: 8px; margin: 20px 0 0; color: var(--muted); font-size: 12px; }
+    .steps div { display: flex; align-items: flex-start; gap: 9px; }
+    .stepnum { display: inline-grid; place-items: center; width: 19px; height: 19px; flex: 0 0 19px; border: 1px solid #ccc; border-radius: 50%; color: #333; font-size: 11px; }
+    footer { margin-top: 20px; text-align: center; color: #888; font-size: 11px; }
+    @media (max-width: 580px) { main { margin-top: 28px; } .panel { padding: 17px; } .grid { grid-template-columns: 1fr; gap: 0; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Model Branch Uploader</h1>
+  <p class="intro">Choose a model archive and create a fresh branch in your GitHub repository containing that file. The result includes a direct file URL you can share.</p>
+
+  <section class="panel">
+    <div class="field">
+      <label for="repo">GitHub repository</label>
+      <input id="repo" type="text" placeholder="https://github.com/username/repository or username/repository" autocomplete="off">
+      <p class="hint">Use the repository where you want the model file stored. For a public direct-download link, the repository must be public.</p>
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label for="branch">New branch name (optional)</label>
+        <input id="branch" type="text" placeholder="Auto-generated if blank" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="folder">Folder inside the branch</label>
+        <input id="folder" type="text" value="model-files" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="token">GitHub fine-grained personal access token</label>
+      <input id="token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
+      <p class="hint">Needs access to this repository with <strong>Contents: Read and write</strong>. Create a short-lived token limited to this one repository.</p>
+    </div>
+
+    <div class="field">
+      <label>Select the model archive</label>
+      <label class="drop" id="dropzone" for="file">
+        <strong>Drop your ZIP / GLB / model file here</strong>
+        <span>or click to browse your computer</span>
+        <span>Maximum file size: 90 MiB</span>
+        <input id="file" type="file">
+      </label>
+      <div class="fileinfo" id="fileinfo"><span class="name" id="filename"></span><span class="size" id="filesize"></span></div>
+    </div>
+
+    <button class="primary" id="upload" disabled>Create branch and upload file</button>
+    <div class="security"><strong>Credential safety:</strong> your token is used only by this page to call <code>api.github.com</code>. It is not sent to this website's host, saved in local storage, or included in the branch. The page clears the token field after the upload finishes. Only use this page from a trusted copy of the site.</div>
+
+    <div class="status" id="status" aria-live="polite">
+      <h2 id="statusTitle">Working…</h2>
+      <p id="statusText"></p>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+
+  <div class="steps">
+    <div><span class="stepnum">1</span><span>Enter your GitHub repository and a fine-grained token with repository Contents read/write permission.</span></div>
+    <div><span class="stepnum">2</span><span>Select the downloaded Sketchfab archive.</span></div>
+    <div><span class="stepnum">3</span><span>This page creates a new branch from the repository's default branch, adds the file, and gives you its direct URL.</span></div>
+  </div>
+  <footer>Files are committed to GitHub. This page does not store uploaded files or credentials.</footer>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const repoInput = $('repo');
+  const tokenInput = $('token');
+  const fileInput = $('file');
+  const uploadButton = $('upload');
+  const dropzone = $('dropzone');
+  let selectedFile = null;
+
+  function formatSize(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
+  }
+  function updateButton() {
+    uploadButton.disabled = !(selectedFile && repoInput.value.trim() && tokenInput.value.trim()) || uploadButton.dataset.busy === '1';
+  }
+  function setFile(file) {
+    if (!file) return;
+    if (file.size > 90 * 1024 * 1024) {
+      showStatus('File is too large', 'Choose a file smaller than 90 MiB. GitHub blocks regular Git files at 100 MiB.', 'error');
+      return;
+    }
+    selectedFile = file;
+    $('filename').textContent = file.name;
+    $('filesize').textContent = formatSize(file.size);
+    $('fileinfo').classList.add('visible');
+    updateButton();
+  }
+  fileInput.addEventListener('change', () => setFile(fileInput.files && fileInput.files[0]));
+  for (const eventName of ['dragenter', 'dragover']) {
+    dropzone.addEventListener(eventName, (event) => { event.preventDefault(); dropzone.classList.add('drag'); });
+  }
+  for (const eventName of ['dragleave', 'drop']) {
+    dropzone.addEventListener(eventName, (event) => { event.preventDefault(); dropzone.classList.remove('drag'); });
+  }
+  dropzone.addEventListener('drop', (event) => setFile(event.dataTransfer.files && event.dataTransfer.files[0]));
+  repoInput.addEventListener('input', updateButton);
+  tokenInput.addEventListener('input', updateButton);
+
+  function showStatus(title, message, type, lines = []) {
+    const box = $('status');
+    box.className = `status visible ${type || ''}`;
+    $('statusTitle').textContent = title;
+    $('statusText').textContent = message;
+    $('log').textContent = lines.join('\n');
+  }
+  function parseRepo(value) {
+    const cleaned = value.trim().replace(/\.git$/i, '').replace(/\/$/, '');
+    let match;
+    if (/^https?:\/\//i.test(cleaned)) {
+      const url = new URL(cleaned);
+      if (url.hostname.toLowerCase() !== 'github.com') throw new Error('Please use a github.com repository URL.');
+      const parts = url.pathname.split('/').filter(Boolean);
+      if (parts.length < 2) throw new Error('Repository URL must look like https://github.com/owner/repository.');
+      return { owner: parts[0], repo: parts[1] };
+    }
+    match = cleaned.match(/^([^/]+)\/([^/]+)$/);
+    if (!match) throw new Error('Enter the repository as owner/repository or paste its GitHub URL.');
+    return { owner: match[1], repo: match[2] };
+  }
+  function cleanPathSegment(name) {
+    return name.replace(/[\\/]+/g, '-').replace(/[\x00-\x1f]/g, '').replace(/^\.+$/, 'file');
+  }
+  function makeBranchName(input) {
+    const raw = input.trim() || `model-upload-${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')}`;
+    const safe = raw.replace(/[^A-Za-z0-9._/-]/g, '-').replace(/\.\./g, '-').replace(/^[-/]+|[-/]+$/g, '');
+    if (!safe || safe.length > 200 || safe.endsWith('.lock')) throw new Error('Branch name is invalid. Use letters, numbers, dots, underscores, hyphens or slashes.');
+    return safe;
+  }
+  async function api(path, token, options = {}) {
+    const response = await fetch(`https://api.github.com${path}`, {
+      ...options,
+      headers: {
+        'Accept': 'application/vnd.github+json',
+        'Authorization': `Bearer ${token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.headers || {})
+      }
+    });
+    const raw = await response.text();
+    let data;
+    try { data = raw ? JSON.parse(raw) : {}; } catch { data = { message: raw || response.statusText }; }
+    if (!response.ok) {
+      const suffix = data.message ? `: ${data.message}` : '';
+      throw new Error(`GitHub API ${response.status}${suffix}`);
+    }
+    return data;
+  }
+  function bufferToBase64(buffer) {
+    const bytes = new Uint8Array(buffer);
+    const chunkSize = 0x8000;
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + chunkSize, bytes.length)));
+    }
+    return btoa(binary);
+  }
+  function encodePath(path) {
+    return path.split('/').map(encodeURIComponent).join('/');
+  }
+  function linkParagraph(label, href) {
+    const p = document.createElement('p');
+    p.append(document.createTextNode(label + ' '));
+    const a = document.createElement('a');
+    a.href = href; a.textContent = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    p.append(a);
+    return p;
+  }
+
+  uploadButton.addEventListener('click', async () => {
+    const token = tokenInput.value.trim();
+    if (!selectedFile || !token) return;
+    uploadButton.dataset.busy = '1';
+    uploadButton.disabled = true;
+    uploadButton.textContent = 'Uploading…';
+    const lines = [];
+    const step = (message) => { lines.push('• ' + message); $('log').textContent = lines.join('\n'); };
+    try {
+      const { owner, repo } = parseRepo(repoInput.value);
+      const branch = makeBranchName($('branch').value);
+      const folder = $('folder').value.trim().replace(/^\/+|\/+$/g, '');
+      const filename = cleanPathSegment(selectedFile.name);
+      const filePath = [folder, filename].filter(Boolean).join('/');
+      if (filePath.split('/').some(part => part === '..' || part === '.')) throw new Error('The destination folder contains an invalid path segment.');
+
+      showStatus('Connecting to GitHub…', 'Checking repository access and preparing a new branch.', '');
+      step(`Checking ${owner}/${repo}`);
+      const repository = await api(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, token);
+      if (repository.empty) throw new Error('This repository is empty. Add at least one commit before using the branch uploader.');
+      const baseBranch = repository.default_branch;
+      step(`Using default branch: ${baseBranch}`);
+      const refPath = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/ref/heads/${encodePath(baseBranch)}`;
+      const baseRef = await api(refPath, token);
+      const baseCommit = await api(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/commits/${baseRef.object.sha}`, token);
+
+      showStatus('Uploading file…', `Reading ${selectedFile.name} (${formatSize(selectedFile.size)}).`, '');
+      step('Encoding file for GitHub');
+      const base64 = bufferToBase64(await selectedFile.arrayBuffer());
+      step('Creating Git blob');
+      const blob = await api(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/blobs`, token, {
+        method: 'POST', body: JSON.stringify({ content: base64, encoding: 'base64' })
+      });
+      step('Creating branch tree');
+      const tree = await api(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees`, token, {
+        method: 'POST', body: JSON.stringify({
+          base_tree: baseCommit.tree.sha,
+          tree: [{ path: filePath, mode: '100644', type: 'blob', sha: blob.sha }]
+        })
+      });
+      step('Creating branch commit');
+      const commit = await api(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/commits`, token, {
+        method: 'POST', body: JSON.stringify({
+          message: `Add ${filename}`,
+          tree: tree.sha,
+          parents: [baseRef.object.sha]
+        })
+      });
+      step('Creating new branch');
+      await api(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/refs`, token, {
+        method: 'POST', body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: commit.sha })
+      });
+
+      const branchUrl = `https://github.com/${owner}/${repo}/tree/${branch}`;
+      const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(branch)}/${encodePath(filePath)}`;
+      const box = $('status');
+      box.className = 'status visible success';
+      $('statusTitle').textContent = 'Upload complete';
+      $('statusText').textContent = repository.private
+        ? 'The file was committed to a new branch. This repository is private, so the raw file link will require GitHub authentication.'
+        : 'The file was committed to a new branch. Share the raw file URL to let someone download it.';
+      $('log').textContent = lines.join('\n');
+      $('statusText').append(document.createElement('br'));
+      box.append(linkParagraph('Branch:', branchUrl));
+      box.append(linkParagraph('Direct file URL:', rawUrl));
+      const copyButton = document.createElement('button');
+      copyButton.type = 'button'; copyButton.textContent = 'Copy direct file URL';
+      copyButton.style.cssText = 'margin-top:8px;background:#202020;color:#fff;padding:9px 12px;font-size:12px';
+      copyButton.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(rawUrl); copyButton.textContent = 'Copied'; }
+        catch { copyButton.textContent = 'Copy unavailable — select the link above'; }
+      });
+      box.append(copyButton);
+      step(`Finished: ${filePath}`);
+    } catch (error) {
+      showStatus('Upload failed', error && error.message ? error.message : 'An unexpected error occurred.', 'error', lines);
+    } finally {
+      tokenInput.value = '';
+      uploadButton.dataset.busy = '0';
+      uploadButton.textContent = 'Create branch and upload file';
+      updateButton();
+    }
+  });
+})();
+</script>
+</body>
+</html>
