@@ -1,0 +1,24 @@
+name: temporary-model-archive-transfer
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/temporary-model-archive-transfer.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source archive
+        run: |
+          curl -L --fail --retry 3 "https://raw.githubusercontent.com/thanostiitus/page-download-brancher/model-upload-20261220T125207Z/model-files/New%20WinRAR%20ZIP%20archive.zip" -o source-archive.zip
+          unzip -t source-archive.zip
+      - name: Upload archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-archive-transfer
+          path: source-archive.zip
+          retention-days: 1
